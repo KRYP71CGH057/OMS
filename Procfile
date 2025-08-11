@@ -1,0 +1,1 @@
+web: flask db upgrade || true && python setup.py && waitress-serve --port=$PORT main:app
