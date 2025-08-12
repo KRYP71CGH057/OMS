@@ -22,8 +22,8 @@ db.init_app(app)
 migrate = Migrate(app, db)
 
 # Set up logging
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+logging.basicConfig(level=logging.INFO)
 
 # Global variable for current user (consider using Flask-Login for production)
 user = ['']
@@ -32,32 +32,37 @@ user = ['']
 ALLOWED_EXTENSIONS = {'txt', 'pdf', 'png', 'jpg', 'jpeg', 'gif', 'zip', 'doc', 'docx'}
 
 
-@app.before_first_request
-def initialize_database():
-    try:
-        with app.app_context():
-            # Test database connection
-            db.engine.connect()
-            logger.info("Database connection successful")
+def start_db():
+    with app.app_context():
+        try:
+            # Create all tables
+            db.create_all()
+            logger.info("Database tables created successfully")
             
-            # Check if tables exist
-            inspector = db.inspect(db.engine)
-            tables = inspector.get_table_names()
-            if not tables:
-                logger.info("No tables found, initializing database")
-                db.create_all()
-                # Initialize work IDs
-                with open('workids.txt', 'r') as file:
-                    lines = [line.strip() for line in file.readlines() if line.strip()]
-                    for work_id in lines:
-                        if not ValidWorkID.query.get(work_id):
-                            new_workid = ValidWorkID(workid=work_id)
-                            db.session.add(new_workid)
-                    db.session.commit()
-                logger.info("Database initialized with work IDs")
-    except Exception as e:
-        logger.error(f"Database initialization error: {str(e)}")
-        # Don't raise here - let the app start but show database errors in logs
+            # Check if workids.txt exists
+            if not os.path.exists('workids.txt'):
+                logger.warning("workids.txt not found. Creating a default one with sample IDs.")
+                with open('workids.txt', 'w') as f:
+                    f.write("A001\nM001\nU001\n")
+            
+            # Initialize valid work IDs
+            with open('workids.txt', 'r') as file:
+                lines = [line.strip() for line in file.readlines() if line.strip()]
+                
+                for work_id in lines:
+                    # Check if work ID already exists
+                    if not ValidWorkID.query.get(work_id):
+                        new_workid = ValidWorkID(workid=work_id)
+                        db.session.add(new_workid)
+                        logger.info(f"Added work ID: {work_id}")
+            
+            db.session.commit()
+            logger.info("Database initialized successfully with work IDs")
+        except Exception as e:
+            logger.error(f"Database initialization error: {str(e)}")
+
+if __name__ == "__main__":
+    start_db()
 
 
 def allowed_file(filename):
